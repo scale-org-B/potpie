@@ -1,0 +1,32 @@
+[package]
+name = "potpie-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Types, wire protocol and rules of the Potpie context graph"
+# These compare with the contracts in the repository's `tests/contracts`, which
+# the Python tests share, so they run only in the repository.
+exclude = [
+    "tests/include_reference.rs",
+    "tests/protocol_reference.rs",
+    "tests/record_reference.rs",
+]
+
+[dependencies]
+memchr = "2"
+serde.workspace = true
+# Exact floats, and borrowed payloads that are parsed once, into their type.
+serde_json = { workspace = true, features = ["float_roundtrip", "raw_value"] }
+serde_ignored = "0.1"
+sha1.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

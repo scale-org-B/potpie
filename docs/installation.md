@@ -1,0 +1,151 @@
+---
+title: Installation
+description: Install, upgrade, and uninstall the Potpie CLI, move from a Python release, and run setup in scripts.
+sidebar:
+  order: 2
+---
+
+## Requirements
+
+Potpie runs on these systems, on x64 and ARM64. It needs no Python and no database server.
+
+- macOS 13.3 or newer
+- Linux with glibc 2.28 or newer, such as Debian 10, Ubuntu 20.04, or RHEL 8
+- Windows
+
+## Install
+
+```bash
+cargo install potpie --locked
+```
+
+## Build from source
+
+Install Git, stable Rust, a C/C++ toolchain, Make, Node.js 22 or later, and npm. Run these commands in a POSIX shell:
+
+```bash
+git clone https://github.com/potpie-ai/potpie.git
+cd potpie
+make programs
+export PATH="$PWD/target/release:$PATH"
+potpie --version
+potpie-daemon --version
+```
+
+Both programs should print the same version. Keep the `ui` folder beside `potpie-daemon`. If a daemon from a Cargo installation is already running, run `potpie daemon restart` with this build's `potpie`, so its own daemon serves the graph explorer. Add the absolute path of `target/release` to your shell profile to keep using this build in new terminals.
+
+For a new installation, open your project and [run setup](./quickstart.md). If you have a Python installation, [convert its data first](#move-from-a-python-release).
+
+## Embedding model
+
+`potpie setup` downloads ONNX Runtime and the `all-MiniLM-L6-v2` model once, about 110 MB, and stores them in `~/.potpie/models`. The model runs on your machine, on the CPU.
+
+To download nothing, run `potpie setup --embeddings local`. Potpie then uses its built-in hashing embedder. Every command works, but a search finds fewer passages that use other words than your query.
+
+## Run setup without prompts
+
+`potpie setup` asks no questions, so the same command works in a terminal, a script, and CI:
+
+```bash
+potpie setup --repo . --agent codex
+```
+
+Setup creates a pot named `default`, or the name you pass with `--pot`. It registers the repository from `--repo`, and installs skills for the agent from `--agent`: `claude`, `codex`, `cursor`, `opencode`, or `default` for none. Without `--agent`, it installs them for `claude`. If the repository already has a default pot, setup keeps it. To list the steps without running them, add `--dry-run`.
+
+Setup exits with `3` if a required step fails. A repository, agent, ONNX runtime, or model that you request explicitly makes that step required. Check the output for optional failures even when setup exits with `0`.
+
+## Upgrade
+
+Rerun `cargo install potpie --locked`, or for a source build, update your checkout and rerun `make programs`. Then restart the daemon and refresh the skills of your coding agent:
+
+```bash
+potpie daemon restart
+potpie skills update --all --agent <agent>
+```
+
+Replace `<agent>` with `claude`, `codex`, `cursor`, or `opencode`. This command updates the global skills. If you installed skills into a repository, also run it from the repository root with `--scope project --path .`.
+
+## Move from a Python release
+
+Potpie 2.0.0 through 2.1.0 store data in a different format. The native `potpie setup` converts the home once. Until then, graph commands return `home_needs_upgrade`. If you set `CONTEXT_ENGINE_HOME`, keep the same value throughout the upgrade.
+
+1. Keep the Python release installed. If its graph is in FalkorDB or Ladybug, which are the defaults, only that release can read it.
+
+2. Stop its daemon:
+
+   ```bash
+   potpie daemon stop
+   ```
+
+   To stop a daemon of Potpie 2.0.0, end its process.
+
+   Back up custom Ladybug and FalkorDB Lite paths separately, even inside the Potpie home. Include the adjacent Ladybug `.wal` file or FalkorDB Lite `appendonlydir` directory if present. Keep these files available for a restore.
+
+   On Unix, back up the targets of symbolic links separately. If `resources` is a symbolic link, setup saves the link without copying the data it points to. A restore still needs that data.
+
+3. [Install](#install) the native programs. Keep agents and scripts stopped until you verify the conversion.
+
+4. Return to your project. Put Cargo's directory first in this shell, because Cargo leaves the Python command in place:
+
+   ```bash
+   export PATH="$HOME/.cargo/bin:$PATH"
+   ```
+
+   For a source build, keep the `PATH` from the build step. Run `potpie --version` and check that it reports the native version before running `potpie setup`.
+
+   If setup cannot find the Python release, pass its interpreter with `--reader`. For example, with `uv tool` on Linux:
+
+   ```bash
+   potpie setup --reader ~/.local/share/uv/tools/potpie/bin/python
+   ```
+
+   If you run your own FalkorDB server, set `CONTEXT_ENGINE_FALKORDB_MODE=server` and `CONTEXT_ENGINE_FALKORDB_URL` for this command. Setup copies the graph from the server and does not change it.
+
+5. With the same native executable, list the pots and search for a known phrase in the original pot:
+
+   ```bash
+   potpie pot list
+   potpie search "<phrase>" --pot <name>
+   ```
+
+6. If the results match, remove the Python release with `uv tool uninstall potpie` or `python3 -m pip uninstall potpie` in its environment. Check `potpie --version` in a new terminal.
+
+Setup moves standard store directories into the home's `backups` directory with all their contents. For example, `$CONTEXT_ENGINE_HOME/context_graph/custom.db` moves with `context_graph`. A custom file outside the standard store locations, such as `$CONTEXT_ENGINE_HOME/graph.db`, stays in place.
+
+Setup keeps pots, records, history, and documents. Each pot also keeps the original form of every plan, receipt, and inbox item, and any part of a record that the new format has no place for. Records and documents that belonged to no pot are kept too, and setup names the pot that holds them. A graph plan that was proposed and not committed becomes a conflict, so propose it again. Its original status stays with the plan. If an older Potpie writes during the upgrade, setup converts the home again so that the write is kept.
+
+Setup shortens names over 511 bytes, such as the key of a decision with a long summary, and says how many it changed. The full name stays on the record as `legacy_key`. Commands and writes that use the full name reach the shortened record.
+
+To go back before any native graph writes, run `potpie daemon stop` and `potpie setup --restore-backup` with the native executable. Then switch back to the Python CLI. Potpie refuses to restore after a write or if the backup is damaged or incomplete. `set_aside` lists any files that preserve newer settings or pot changes.
+
+### Update scripts
+
+- Export environment variables before running Potpie. The CLI no longer loads `.env` from the current directory.
+- Replace wizard input with `setup --repo . --agent codex`, substituting your agent. `--yes` and `--scan` have no effect. Setup never reads the repository contents.
+- Use `potpie auth status --verify` instead of `potpie status --verify`. `potpie linear logout` succeeds even without an account.
+- Handle a cancelled prompt as exit `1` instead of `130`.
+- Remove calls to the `cloud` placeholders. Use [managed hosts](./guides/managed-hosts.md) for a shared graph. The only local backend is `lmdb`.
+
+## Uninstall
+
+To remove the skills from your coding agent, run this command first:
+
+```bash
+potpie skills remove --all --agent <agent>
+```
+
+This command removes the global skills. It keeps files that you wrote or changed, and names their folders. If the agent has an instruction file, it also removes the Potpie block from that file. If you installed skills into a repository, also run it from the repository root with `--scope project --path .`.
+
+Run `potpie daemon stop`. Remove the programs according to your installation method:
+
+- For a Cargo installation, run `cargo uninstall potpie`.
+- For a source build, remove `target/release` from `PATH`. Delete `potpie`, `potpie-daemon`, and the `ui` directory from `target/release`.
+
+Uninstalling keeps your data. To delete the data, remove two directories:
+
+- The Potpie home directory. This is `~/.potpie`, or `$CONTEXT_ENGINE_HOME` if you set it.
+- The credentials directory. This is `~/.config/potpie`, or `$XDG_CONFIG_HOME/potpie` if you set `XDG_CONFIG_HOME`.
+
+## Next step
+
+To set up your first repository step by step, follow the [quickstart](./quickstart.md).

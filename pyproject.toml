@@ -1,0 +1,106 @@
+[build-system]
+requires = ["hatchling==1.32.0"]
+build-backend = "hatchling.build"
+
+# The Python engine contracts that a managed host still imports from this
+# repository. Users install the native programs, and Python callers `sdk/python`.
+[project]
+name = "potpie"
+version = "2.1.0"
+description = "Python hosting contracts of the Potpie context engine"
+readme = "README.md"
+requires-python = ">=3.12,<3.15"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Potpie AI", email = "engineering@potpie.ai" }]
+maintainers = [{ name = "Potpie AI", email = "engineering@potpie.ai" }]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Software Development",
+]
+dependencies = ["potpie-context-engine[http,local]==0.3.0"]
+
+[project.urls]
+Homepage = "https://potpie.ai"
+Documentation = "https://docs.potpie.ai"
+Source = "https://github.com/potpie-ai/potpie"
+Issues = "https://github.com/potpie-ai/potpie/issues"
+
+[tool.hatch.build.targets.wheel]
+packages = ["potpie"]
+exclude = [
+    "/potpie/context-engine",
+    "/potpie/integrations",
+    "/potpie/parsing",
+]
+skip-excluded-dirs = true
+
+[tool.uv]
+override-dependencies = [
+    "python-dotenv>=1.2.2",
+    "openai>=2.7.1",
+    "idna>=3.15",
+    "cryptography>=50.0.0",
+    "aiohttp>=3.14.3",
+    "gitpython>=3.1.58",
+    "starlette>=1.3.1",
+    "pyjwt>=2.15.0",
+    "urllib3>=2.8.0",
+    "virtualenv>=21.7.13",
+    "pydantic-settings>=2.14.2",
+    "pydantic-ai-slim>=2.53.0",
+    "httpx2>=2.12.0",
+    "httpcore2>=2.10.0",
+    "anyio>=4.14.2",
+    "soupsieve>=2.9.0",
+    "multidict>=6.9.1",
+    "fsspec>=2026.6.0",
+]
+
+[tool.uv.workspace]
+members = [
+    "potpie/context-engine",
+    "potpie/integrations",
+    "potpie/parsing",
+]
+exclude = ["services/event-ledger"]
+
+[tool.uv.sources]
+potpie-event-ledger = { path = "services/event-ledger", editable = true }
+potpie-context-engine = { workspace = true, editable = true }
+potpie-parsing = { workspace = true }
+
+[dependency-groups]
+dev = [
+    "potpie-event-ledger",
+    "black>=26.3.1",
+    "isort>=7.0.0",
+    "pre-commit>=4.3.0",
+    "pylint>=4.0.2",
+    "pytest>=9.0.3",
+    "pytest-asyncio>=1.2.0",
+    "pytest-cov>=6.0.0",
+    "pytest-xdist>=3.8.0",
+    "ruff>=0.14.3",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+norecursedirs = ["build", "dist", "node_modules", "venv", "*.egg", "docs"]
+addopts = "-v --tb=short"
+asyncio_mode = "auto"
+markers = [
+    "unit: unit tests",
+    "integration: integration tests (no external services required, but exercise real third-party libs)",
+    "source_contract: inspect repository sources or build and test controls",
+]
+
+[tool.ruff.lint]
+extend-select = ["S"]
